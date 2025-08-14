@@ -1,0 +1,220 @@
+{
+  "name": "water quality monitoring system",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "water-quality-data",
+        "responseMode": "lastNode",
+        "responseData": "allEntries",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        0
+      ],
+      "id": "036f4876-f9f7-4e02-bd76-edb753a98dc4",
+      "name": "Webhook",
+      "webhookId": "81fcad0d-d573-4ffa-83d2-4309491c27bf"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Validate incoming sensor data\nconst sensorData = items[0].json.body[0];\n\n// Expected parameters: pH, TDS, turbidity, temperature, dissolved_oxygen, location, timestamp\nconst requiredFields = ['pH', 'TDS', 'turbidity', 'temperature', 'dissolved_oxygen', 'location'];\nconst missingFields = requiredFields.filter(field => !sensorData.hasOwnProperty(field));\n\nif (missingFields.length > 0) {\n  throw new Error(`Missing required fields: ${missingFields.join(', ')}`);\n}\n\nreturn sensorData"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        208,
+        0
+      ],
+      "id": "967acac3-9e1c-4511-b161-4ec03f1e1bdd",
+      "name": "Data Validation and Preprocessing"
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1,
+      "position": [
+        864,
+        304
+      ],
+      "id": "44384dab-aadb-4280-bca3-3e4e48e90487",
+      "name": "Google Gemini Chat Model1",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "itfRND0cbbKP7pE6",
+          "name": "Google Gemini(PaLM) Api account 4"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Analyze this water quality data:\npH: {{$json.pH}}\nTDS: {{$json.TDS}} ppm\nTurbidity: {{$json.turbidity}} NTU\nTemperature: {{$json.temperature}}°C\nDissolved Oxygen: {{$json.dissolved_oxygen}} mg/L\nLocation: {{$json.location}}\nTimestamp: {{$json.timestamp}}",
+        "hasOutputParser": true,
+        "options": {
+          "systemMessage": "You are a water quality analysis expert. Analyze sensor data and provide:\n1. Overall water quality status (Safe/Caution/Dangerous)\n2. Parameter analysis for each reading\n3. Risk assessment score (1-10)\n4. Immediate health concerns if any\n\nProvide response in JSON format with clear recommendations. no string. just json object type"
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 2.1,
+      "position": [
+        416,
+        0
+      ],
+      "id": "383f1899-9c28-499b-9a9a-edf2d00a30f5",
+      "name": "Water Quality Analysis Agent"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Based on this water analysis:{{ $json.output }}\nAnd location: {{ $('Data Validation and Preprocessing').item.json.location }}\nPredict contamination sources and provide detailed assessment.",
+        "options": {
+          "systemMessage": "You are a contamination source prediction specialist. Based on water quality parameters, predict:\n1. Most likely contamination sources\n2. Pollution type (industrial, agricultural, domestic, natural)\n3. Severity level\n4. Geographic risk factors\n5. Seasonal considerations\n\nProvide structured JSON response with confidence levels."
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 2.1,
+      "position": [
+        768,
+        0
+      ],
+      "id": "29c0d335-5346-49db-bc8b-a02d5088a834",
+      "name": "Contamination Source Predictor"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Based on this water analysis: {{ $json.output }}\nAnd location: {{ $('Data Validation and Preprocessing').item.json.location }}\nPredict contamination sources and provide detailed assessment.",
+        "options": {
+          "systemMessage": "You are a water treatment specialist. Based on water quality analysis and contamination sources, recommend:\n1. Immediate treatment actions\n2. Long-term solutions\n3. Cost-effective treatment methods\n4. Emergency protocols if needed\n5. Preventive measures\n\nPrioritize solutions suitable for Indian cities and villages."
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 2.1,
+      "position": [
+        1120,
+        0
+      ],
+      "id": "187d07aa-47af-49e8-8780-aaaefffa5789",
+      "name": "Treatment Recommender"
+    },
+    {
+      "parameters": {
+        "sendTo": "itsvelankanni@gmail.com",
+        "subject": "Water is Contaminated.",
+        "emailType": "text",
+        "message": "={{ $('Treatment Recommender').item.json.output }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [
+        1568,
+        0
+      ],
+      "id": "28e0f2fa-cbf1-4a7c-8a1a-9150fcd26ae7",
+      "name": "Send a message",
+      "webhookId": "ce0b260c-cee0-4e86-8a5a-cd0ca048f75c",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "HPprebF9zJMxn1et",
+          "name": "Gmail account"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "Data Validation and Preprocessing",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Data Validation and Preprocessing": {
+      "main": [
+        [
+          {
+            "node": "Water Quality Analysis Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Gemini Chat Model1": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Contamination Source Predictor",
+            "type": "ai_languageModel",
+            "index": 0
+          },
+          {
+            "node": "Treatment Recommender",
+            "type": "ai_languageModel",
+            "index": 0
+          },
+          {
+            "node": "Water Quality Analysis Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Water Quality Analysis Agent": {
+      "main": [
+        [
+          {
+            "node": "Contamination Source Predictor",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Contamination Source Predictor": {
+      "main": [
+        [
+          {
+            "node": "Treatment Recommender",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Treatment Recommender": {
+      "main": [
+        [
+          {
+            "node": "Send a message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "31f9d8d1-222f-4a41-a431-eae56d52e569",
+  "meta": {
+    "instanceId": "0bc1f35f519b87fa0835dc3524884bd282502d3323b2e3792305038ee63c232a"
+  },
+  "id": "51YZOcMJOQVErhxy",
+  "tags": []
+}
